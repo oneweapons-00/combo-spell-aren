@@ -1,0 +1,1761 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔮 Combo Spell Arena</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #0a0a0f;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Courier New', monospace;
+            overflow: hidden;
+        }
+        #gameContainer {
+            position: relative;
+            image-rendering: pixelated;
+        }
+        #gameCanvas {
+            border: 4px solid #2a1a4a;
+            border-radius: 8px;
+            box-shadow: 0 0 50px rgba(138, 43, 226, 0.5);
+        }
+        #ui {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: #fff;
+            font-size: 14px;
+            text-shadow: 2px 2px 0 #000;
+            z-index: 10;
+        }
+        .bar {
+            width: 200px;
+            height: 20px;
+            background: #1a1a2e;
+            border: 2px solid #333;
+            border-radius: 4px;
+            margin: 5px 0;
+            overflow: hidden;
+        }
+        #healthBar { background: linear-gradient(90deg, #ff3366, #ff6b6b); height: 100%; transition: width 0.2s; }
+        #xpBar { background: linear-gradient(90deg, #00d4ff, #7b68ee); height: 100%; transition: width 0.2s; }
+        #stats {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            color: #ffd700;
+            font-size: 16px;
+            text-align: right;
+            text-shadow: 2px 2px 0 #000;
+        }
+        #upgradeModal {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, #1a1a2e 0%, #2d1b4e 100%);
+            border: 4px solid #7b68ee;
+            border-radius: 16px;
+            padding: 30px;
+            z-index: 100;
+            text-align: center;
+            box-shadow: 0 0 100px rgba(123, 104, 238, 0.8);
+        }
+        #upgradeModal h2 {
+            color: #ffd700;
+            margin-bottom: 20px;
+            font-size: 24px;
+            text-shadow: 0 0 10px #ffd700;
+        }
+        .upgradeBtn {
+            display: block;
+            width: 280px;
+            padding: 15px;
+            margin: 10px auto;
+            background: linear-gradient(135deg, #4a2c7a, #6b3fa0);
+            border: 3px solid #9b59b6;
+            border-radius: 10px;
+            color: #fff;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: 'Courier New', monospace;
+        }
+        .upgradeBtn:hover {
+            background: linear-gradient(135deg, #6b3fa0, #8b5fc0);
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(155, 89, 182, 0.8);
+        }
+        #startScreen, #gameOverScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 10, 20, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+        }
+        #gameOverScreen { display: none; }
+        h1 {
+            font-size: 48px;
+            color: #7b68ee;
+            text-shadow: 0 0 30px #7b68ee, 0 0 60px #4a2c7a;
+            margin-bottom: 20px;
+            animation: glow 2s ease-in-out infinite;
+        }
+        @keyframes glow {
+            0%, 100% { text-shadow: 0 0 30px #7b68ee, 0 0 60px #4a2c7a; }
+            50% { text-shadow: 0 0 50px #9b59b6, 0 0 100px #7b68ee; }
+        }
+        .subtitle { color: #aaa; margin-bottom: 30px; font-size: 16px; }
+        #startBtn, #restartBtn {
+            padding: 20px 50px;
+            font-size: 20px;
+            background: linear-gradient(135deg, #7b68ee, #9b59b6);
+            border: none;
+            border-radius: 30px;
+            color: #fff;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            transition: all 0.3s;
+        }
+        #startBtn:hover, #restartBtn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 40px rgba(123, 104, 238, 0.8);
+        }
+        .controls {
+            color: #888;
+            margin-top: 30px;
+            font-size: 14px;
+            text-align: center;
+            line-height: 2.2;
+        }
+        .controls span { color: #ffd700; }
+        .combo-key { 
+            display: inline-block;
+            background: #333;
+            border: 2px solid #555;
+            border-radius: 5px;
+            padding: 2px 8px;
+            margin: 0 2px;
+            color: #fff;
+        }
+        #comboDisplay {
+            position: absolute;
+            top: 50%;
+            right: 20px;
+            transform: translateY(-50%);
+            font-size: 32px;
+            color: #ff6b6b;
+            text-shadow: 0 0 20px #ff3366;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        #waveAnnounce {
+            position: absolute;
+            top: 30%;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 48px;
+            color: #ffd700;
+            text-shadow: 0 0 30px #ffd700;
+            opacity: 0;
+            pointer-events: none;
+        }
+        #comboIndicator {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            background: rgba(0,0,0,0.7);
+            padding: 15px 25px;
+            border-radius: 15px;
+            border: 2px solid #444;
+        }
+        #activeKeys {
+            display: flex;
+            gap: 8px;
+            min-height: 40px;
+        }
+        .keyIndicator {
+            width: 40px;
+            height: 40px;
+            background: #222;
+            border: 3px solid #444;
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 18px;
+            font-weight: bold;
+            color: #666;
+            transition: all 0.1s;
+        }
+        .keyIndicator.active {
+            background: linear-gradient(135deg, #7b68ee, #9b59b6);
+            border-color: #ffd700;
+            color: #fff;
+            box-shadow: 0 0 15px rgba(123, 104, 238, 0.8);
+            transform: scale(1.1);
+        }
+        #spellReady {
+            font-size: 20px;
+            color: #fff;
+            text-shadow: 0 0 10px currentColor;
+            min-height: 30px;
+        }
+        #spellList {
+            position: absolute;
+            bottom: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 12px;
+            background: rgba(0,0,0,0.7);
+            padding: 12px 20px;
+            border-radius: 15px;
+            border: 2px solid #333;
+        }
+        .spellInfo {
+            text-align: center;
+            color: #888;
+            font-size: 11px;
+            position: relative;
+            width: 55px;
+        }
+        .spellIcon {
+            width: 50px;
+            height: 50px;
+            background: #222;
+            border: 3px solid #444;
+            border-radius: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 26px;
+            margin-bottom: 5px;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.2s;
+        }
+        .spellIcon .cooldownOverlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 0%;
+            background: rgba(0,0,0,0.8);
+            transition: height 0.1s linear;
+        }
+        .spellIcon .cooldownText {
+            position: absolute;
+            font-size: 14px;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 0 0 5px #000;
+            z-index: 5;
+        }
+        .spellInfo.active .spellIcon {
+            border-color: #ffd700;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.8);
+            transform: scale(1.1);
+        }
+        .spellInfo.ready .spellIcon {
+            border-color: #4a4;
+        }
+        .spellInfo.onCooldown .spellIcon {
+            border-color: #633;
+            filter: grayscale(50%);
+        }
+        .spellInfo .comboKeys {
+            color: #aaa;
+            font-size: 10px;
+            margin-top: 2px;
+        }
+        .spellInfo.active {
+            color: #ffd700;
+            text-shadow: 0 0 10px #ffd700;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="900" height="600"></canvas>
+        
+        <div id="ui">
+            <div>❤️ Vida</div>
+            <div class="bar"><div id="healthBar" style="width: 100%"></div></div>
+            <div>✨ XP (Nível <span id="level">1</span>)</div>
+            <div class="bar"><div id="xpBar" style="width: 0%"></div></div>
+        </div>
+        
+        <div id="stats">
+            <div>🌊 Wave: <span id="wave">1</span></div>
+            <div>💀 Kills: <span id="kills">0</span></div>
+            <div>⏱️ <span id="time">0:00</span></div>
+            <div>🏆 Score: <span id="score">0</span></div>
+        </div>
+        
+        <div id="comboDisplay">x1</div>
+        <div id="waveAnnounce"></div>
+        
+        <div id="spellList">
+            <div class="spellInfo ready" id="spell0" data-spell="fireball">
+                <div class="spellIcon"><span>🔥</span><div class="cooldownOverlay"></div><span class="cooldownText"></span></div>
+                <div class="comboKeys">CLICK</div>
+            </div>
+            <div class="spellInfo ready" id="spell1" data-spell="ice">
+                <div class="spellIcon"><span>❄️</span><div class="cooldownOverlay"></div><span class="cooldownText"></span></div>
+                <div class="comboKeys">Q</div>
+            </div>
+            <div class="spellInfo ready" id="spell2" data-spell="lightning">
+                <div class="spellIcon"><span>⚡</span><div class="cooldownOverlay"></div><span class="cooldownText"></span></div>
+                <div class="comboKeys">Q+E</div>
+            </div>
+            <div class="spellInfo ready" id="spell3" data-spell="vortex">
+                <div class="spellIcon"><span>🌀</span><div class="cooldownOverlay"></div><span class="cooldownText"></span></div>
+                <div class="comboKeys">Q+E+R</div>
+            </div>
+            <div class="spellInfo ready" id="spell4" data-spell="meteor">
+                <div class="spellIcon"><span>☄️</span><div class="cooldownOverlay"></div><span class="cooldownText"></span></div>
+                <div class="comboKeys">F</div>
+            </div>
+            <div class="spellInfo ready" id="spell5" data-spell="death">
+                <div class="spellIcon"><span>💀</span><div class="cooldownOverlay"></div><span class="cooldownText"></span></div>
+                <div class="comboKeys">F+G</div>
+            </div>
+        </div>
+        
+        <div id="comboIndicator">
+            <div id="activeKeys">
+                <div class="keyIndicator" data-key="KeyQ">Q</div>
+                <div class="keyIndicator" data-key="KeyE">E</div>
+                <div class="keyIndicator" data-key="KeyR">R</div>
+                <div class="keyIndicator" data-key="KeyF">F</div>
+                <div class="keyIndicator" data-key="KeyG">G</div>
+            </div>
+            <div id="spellReady">🔥 Fireball Ready!</div>
+        </div>
+        
+        <div id="upgradeModal">
+            <h2>⬆️ LEVEL UP!</h2>
+            <div id="upgradeOptions"></div>
+        </div>
+        
+        <div id="startScreen">
+            <h1>🔮 Combo Spell Arena</h1>
+            <p class="subtitle">Combine teclas para soltar magias devastadoras!</p>
+            <button id="startBtn">▶️ COMEÇAR</button>
+            <div class="controls">
+                <span>WASD</span> - Mover | <span>Mouse</span> - Mirar<br><br>
+                <span>Click</span> - 🔥 Fireball<br>
+                <span class="combo-key">Q</span> + Click - ❄️ Ice Storm<br>
+                <span class="combo-key">Q</span>+<span class="combo-key">E</span> + Click - ⚡ Thunder Chain<br>
+                <span class="combo-key">Q</span>+<span class="combo-key">E</span>+<span class="combo-key">R</span> + Click - 🌀 Black Hole<br>
+                <span class="combo-key">F</span> + Click - ☄️ Meteor Rain<br>
+                <span class="combo-key">F</span>+<span class="combo-key">G</span> + Click - 💀 Death Wave
+            </div>
+        </div>
+        
+        <div id="gameOverScreen">
+            <h1>💀 GAME OVER</h1>
+            <p class="subtitle">Você sobreviveu <span id="finalTime">0:00</span></p>
+            <p class="subtitle">Score Final: <span id="finalScore">0</span></p>
+            <button id="restartBtn">🔄 JOGAR NOVAMENTE</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Game State
+        let gameRunning = false;
+        let gamePaused = false;
+        let gameTime = 0;
+        let lastTime = 0;
+        
+        // Player
+        const player = {
+            x: canvas.width / 2,
+            y: canvas.height / 2,
+            size: 32,
+            speed: 5,
+            health: 100,
+            maxHealth: 100,
+            xp: 0,
+            xpToLevel: 50,
+            level: 1,
+            damage: 20,
+            invincible: 0,
+            frame: 0,
+            animTimer: 0,
+            facing: 1
+        };
+        
+        // Spell definitions - COM cooldowns balanceados!
+        const spellTypes = {
+            fireball: { name: 'Fireball', emoji: '🔥', color: '#ff4444', damage: 25, speed: 14, size: 18, pierce: 1, cooldown: 300 },
+            ice: { name: 'Ice Storm', emoji: '❄️', color: '#44ddff', damage: 15, speed: 12, size: 14, pierce: 5, slow: true, count: 5, cooldown: 1500 },
+            lightning: { name: 'Thunder Chain', emoji: '⚡', color: '#ffff44', damage: 40, speed: 25, size: 10, chain: 8, cooldown: 3000 },
+            vortex: { name: 'Black Hole', emoji: '🌀', color: '#aa44ff', damage: 8, size: 120, duration: 4000, pull: true, cooldown: 8000 },
+            meteor: { name: 'Meteor Rain', emoji: '☄️', color: '#ff6600', damage: 60, size: 50, count: 8, explosive: true, cooldown: 5000 },
+            death: { name: 'Death Wave', emoji: '💀', color: '#00ff88', damage: 100, size: 300, wave: true, cooldown: 10000 }
+        };
+        
+        // Cooldown trackers
+        const spellCooldowns = {
+            fireball: 0,
+            ice: 0,
+            lightning: 0,
+            vortex: 0,
+            meteor: 0,
+            death: 0
+        };
+        
+        // Combo definitions - FÁCEIS! Teclas ao redor do WASD
+        const combos = [
+            { keys: ['KeyQ'], spell: 'ice' },
+            { keys: ['KeyQ', 'KeyE'], spell: 'lightning' },
+            { keys: ['KeyQ', 'KeyE', 'KeyR'], spell: 'vortex' },
+            { keys: ['KeyF'], spell: 'meteor' },
+            { keys: ['KeyF', 'KeyG'], spell: 'death' }
+        ];
+        
+        // Upgrades pool
+        const upgradePool = [
+            { name: '❤️ +25 Vida Máxima', apply: () => { player.maxHealth += 25; player.health = Math.min(player.health + 25, player.maxHealth); }},
+            { name: '⚔️ +20% Dano', apply: () => { player.damage *= 1.2; }},
+            { name: '👟 +20% Velocidade', apply: () => { player.speed *= 1.2; }},
+            { name: '🔥 +50% Dano Fireball', apply: () => { spellTypes.fireball.damage *= 1.5; }},
+            { name: '❄️ +3 Projéteis Ice', apply: () => { spellTypes.ice.count += 3; }},
+            { name: '⚡ +5 Chain Lightning', apply: () => { spellTypes.lightning.chain += 5; }},
+            { name: '🌀 +2s Duração Vortex', apply: () => { spellTypes.vortex.duration += 2000; }},
+            { name: '☄️ +5 Meteoros', apply: () => { spellTypes.meteor.count += 5; }},
+            { name: '💀 +50% Área Death Wave', apply: () => { spellTypes.death.size *= 1.5; }},
+            { name: '🛡️ +1s Invencibilidade', apply: () => { player.invincibleBonus = (player.invincibleBonus || 0) + 1000; }},
+            { name: '💥 +40% Dano Crítico', apply: () => { player.critBonus = (player.critBonus || 1.5) + 0.4; }},
+            { name: '🎯 +30% Chance Crítico', apply: () => { player.critChance = (player.critChance || 0.15) + 0.1; }},
+            { name: '⏱️ -20% Cooldowns', apply: () => { 
+                for (const spell in spellTypes) {
+                    spellTypes[spell].cooldown *= 0.8;
+                }
+            }},
+            { name: '🔥 -50% CD Fireball', apply: () => { spellTypes.fireball.cooldown *= 0.5; }},
+            { name: '🌀 -40% CD Vortex', apply: () => { spellTypes.vortex.cooldown *= 0.6; }},
+            { name: '💀 -40% CD Death Wave', apply: () => { spellTypes.death.cooldown *= 0.6; }}
+        ];
+        
+        // Game objects
+        let projectiles = [];
+        let enemies = [];
+        let particles = [];
+        let xpOrbs = [];
+        let vortexes = [];
+        let damageNumbers = [];
+        let meteors = [];
+        let deathWaves = [];
+        
+        // Stats
+        let kills = 0;
+        let score = 0;
+        let combo = 0;
+        let comboTimer = 0;
+        let wave = 1;
+        let enemiesThisWave = 0;
+        let enemiesToSpawn = 10;
+        let spawnTimer = 0;
+        
+        // Input
+        const keys = {};
+        let mouseX = 0, mouseY = 0;
+        let currentSpell = 'fireball';
+        
+        // Pixel Art Sprites
+        function drawPixelSprite(x, y, sprite, scale = 2, flip = false) {
+            const size = scale;
+            ctx.save();
+            if (flip) {
+                ctx.translate(x + sprite[0].length * scale, y);
+                ctx.scale(-1, 1);
+                x = 0; y = 0;
+            }
+            for (let row = 0; row < sprite.length; row++) {
+                for (let col = 0; col < sprite[row].length; col++) {
+                    const color = sprite[row][col];
+                    if (color) {
+                        ctx.fillStyle = color;
+                        ctx.fillRect(x + col * size, y + row * size, size, size);
+                    }
+                }
+            }
+            ctx.restore();
+        }
+        
+        // Player sprite frames
+        const playerSprites = {
+            idle: [
+                [0,0,'#7b68ee',0,0,0,'#7b68ee',0],
+                [0,'#7b68ee','#9b89f5','#7b68ee','#7b68ee','#9b89f5','#7b68ee',0],
+                ['#7b68ee','#9b89f5','#fff','#9b89f5','#9b89f5','#fff','#9b89f5','#7b68ee'],
+                [0,'#7b68ee','#5a4a9e','#ffd700','#ffd700','#5a4a9e','#7b68ee',0],
+                [0,0,'#4a3a8e','#3a2a7e','#3a2a7e','#4a3a8e',0,0],
+                [0,'#4a3a8e','#5a4a9e','#4a3a8e','#4a3a8e','#5a4a9e','#4a3a8e',0],
+                [0,'#3a2a7e','#4a3a8e',0,0,'#4a3a8e','#3a2a7e',0],
+                [0,'#2a1a6e',0,0,0,0,'#2a1a6e',0]
+            ],
+            walk1: [
+                [0,0,'#7b68ee',0,0,0,'#7b68ee',0],
+                [0,'#7b68ee','#9b89f5','#7b68ee','#7b68ee','#9b89f5','#7b68ee',0],
+                ['#7b68ee','#9b89f5','#fff','#9b89f5','#9b89f5','#fff','#9b89f5','#7b68ee'],
+                [0,'#7b68ee','#5a4a9e','#ffd700','#ffd700','#5a4a9e','#7b68ee',0],
+                [0,0,'#4a3a8e','#3a2a7e','#3a2a7e','#4a3a8e',0,0],
+                [0,'#4a3a8e','#5a4a9e','#4a3a8e','#4a3a8e','#5a4a9e','#4a3a8e',0],
+                ['#3a2a7e','#4a3a8e',0,0,0,0,'#4a3a8e',0],
+                ['#2a1a6e',0,0,0,0,0,0,'#2a1a6e']
+            ]
+        };
+        
+        // Enemy types
+        const enemyTypes = {
+            slime: {
+                sprite: [
+                    [0,'#44bb44','#44bb44','#44bb44',0],
+                    ['#44bb44','#66dd66','#fff','#66dd66','#44bb44'],
+                    ['#44bb44','#66dd66','#66dd66','#66dd66','#44bb44'],
+                    ['#338833','#44bb44','#44bb44','#44bb44','#338833'],
+                    [0,'#338833','#338833','#338833',0]
+                ],
+                health: 30, speed: 1.8, damage: 10, xp: 10, score: 50
+            },
+            bat: {
+                sprite: [
+                    ['#442244',0,0,0,'#442244'],
+                    ['#663366','#442244',0,'#442244','#663366'],
+                    ['#442244','#663366','#ff4444','#663366','#442244'],
+                    [0,'#442244','#663366','#442244',0],
+                    [0,0,'#442244',0,0]
+                ],
+                health: 20, speed: 3.5, damage: 8, xp: 15, score: 75
+            },
+            skeleton: {
+                sprite: [
+                    [0,'#eee','#eee','#eee',0],
+                    [0,'#ddd','#333','#ddd',0],
+                    [0,'#ccc','#bbb','#ccc',0],
+                    ['#aaa','#bbb','#bbb','#bbb','#aaa'],
+                    [0,'#999','#888','#999',0],
+                    [0,'#888',0,'#888',0]
+                ],
+                health: 50, speed: 2.2, damage: 15, xp: 25, score: 100
+            },
+            demon: {
+                sprite: [
+                    ['#ff2222',0,0,0,'#ff2222'],
+                    ['#cc0000','#ff4444','#ff4444','#ff4444','#cc0000'],
+                    [0,'#ff2222','#ffff00','#ff2222',0],
+                    [0,'#cc0000','#ff2222','#cc0000',0],
+                    ['#aa0000','#cc0000','#cc0000','#cc0000','#aa0000'],
+                    [0,'#880000',0,'#880000',0]
+                ],
+                health: 80, speed: 2.8, damage: 25, xp: 40, score: 200
+            },
+            ghost: {
+                sprite: [
+                    [0,'#aaccff','#aaccff','#aaccff',0],
+                    ['#aaccff','#ddeeff','#000','#ddeeff','#aaccff'],
+                    ['#88aadd','#aaccff','#aaccff','#aaccff','#88aadd'],
+                    [0,'#88aadd','#aaccff','#88aadd',0],
+                    ['#6688bb',0,'#88aadd',0,'#6688bb']
+                ],
+                health: 40, speed: 4, damage: 12, xp: 30, score: 150
+            },
+            boss: {
+                sprite: [
+                    [0,'#220022','#440044','#440044','#440044','#220022',0],
+                    ['#440044','#660066','#880088','#aa00aa','#880088','#660066','#440044'],
+                    ['#660066','#880088','#ffff00','#aa00aa','#ffff00','#880088','#660066'],
+                    ['#440044','#880088','#aa00aa','#cc00cc','#aa00aa','#880088','#440044'],
+                    ['#440044','#660066','#880088','#aa00aa','#880088','#660066','#440044'],
+                    [0,'#440044','#660066','#880088','#660066','#440044',0],
+                    [0,0,'#440044','#660066','#440044',0,0]
+                ],
+                health: 500, speed: 1.8, damage: 40, xp: 200, score: 1000
+            }
+        };
+        
+        // Check current combo
+        function checkCombo() {
+            // Sort combos by length (longest first) to prioritize complex combos
+            const sortedCombos = [...combos].sort((a, b) => b.keys.length - a.keys.length);
+            
+            for (const combo of sortedCombos) {
+                const allPressed = combo.keys.every(key => keys[key]);
+                if (allPressed) {
+                    return combo.spell;
+                }
+            }
+            return 'fireball';
+        }
+        
+        // Update key indicators
+        function updateKeyIndicators() {
+            const indicators = document.querySelectorAll('.keyIndicator');
+            indicators.forEach(ind => {
+                const key = ind.dataset.key;
+                ind.classList.toggle('active', keys[key]);
+            });
+            
+            currentSpell = checkCombo();
+            const spell = spellTypes[currentSpell];
+            const spellReady = document.getElementById('spellReady');
+            
+            // Check if current spell is on cooldown
+            const onCooldown = spellCooldowns[currentSpell] > 0;
+            if (onCooldown) {
+                const remaining = (spellCooldowns[currentSpell] / 1000).toFixed(1);
+                spellReady.textContent = `${spell.emoji} ${spell.name} - ⏳ ${remaining}s`;
+                spellReady.style.color = '#ff4444';
+            } else {
+                spellReady.textContent = `${spell.emoji} ${spell.name} Ready!`;
+                spellReady.style.color = spell.color;
+            }
+            
+            // Update spell list highlights
+            const spellNames = ['fireball', 'ice', 'lightning', 'vortex', 'meteor', 'death'];
+            document.querySelectorAll('.spellInfo').forEach((el, i) => {
+                el.classList.toggle('active', currentSpell === spellNames[i]);
+            });
+        }
+        
+        // Update cooldown UI
+        function updateCooldownUI() {
+            const spellNames = ['fireball', 'ice', 'lightning', 'vortex', 'meteor', 'death'];
+            
+            spellNames.forEach((name, i) => {
+                const el = document.getElementById(`spell${i}`);
+                const overlay = el.querySelector('.cooldownOverlay');
+                const text = el.querySelector('.cooldownText');
+                const spell = spellTypes[name];
+                const cd = spellCooldowns[name];
+                
+                if (cd > 0) {
+                    const percent = (cd / spell.cooldown) * 100;
+                    overlay.style.height = percent + '%';
+                    text.textContent = (cd / 1000).toFixed(1);
+                    el.classList.remove('ready');
+                    el.classList.add('onCooldown');
+                } else {
+                    overlay.style.height = '0%';
+                    text.textContent = '';
+                    el.classList.remove('onCooldown');
+                    el.classList.add('ready');
+                }
+            });
+        }
+        
+        // Initialize
+        function init() {
+            player.x = canvas.width / 2;
+            player.y = canvas.height / 2;
+            player.health = player.maxHealth;
+            player.xp = 0;
+            player.level = 1;
+            player.xpToLevel = 50;
+            player.damage = 20;
+            player.speed = 5;
+            
+            // Reset spells with cooldowns
+            spellTypes.fireball = { name: 'Fireball', emoji: '🔥', color: '#ff4444', damage: 25, speed: 14, size: 18, pierce: 1, cooldown: 300 };
+            spellTypes.ice = { name: 'Ice Storm', emoji: '❄️', color: '#44ddff', damage: 15, speed: 12, size: 14, pierce: 5, slow: true, count: 5, cooldown: 1500 };
+            spellTypes.lightning = { name: 'Thunder Chain', emoji: '⚡', color: '#ffff44', damage: 40, speed: 25, size: 10, chain: 8, cooldown: 3000 };
+            spellTypes.vortex = { name: 'Black Hole', emoji: '🌀', color: '#aa44ff', damage: 8, size: 120, duration: 4000, pull: true, cooldown: 8000 };
+            spellTypes.meteor = { name: 'Meteor Rain', emoji: '☄️', color: '#ff6600', damage: 60, size: 50, count: 8, explosive: true, cooldown: 5000 };
+            spellTypes.death = { name: 'Death Wave', emoji: '💀', color: '#00ff88', damage: 100, size: 300, wave: true, cooldown: 10000 };
+            
+            // Reset cooldowns
+            spellCooldowns.fireball = 0;
+            spellCooldowns.ice = 0;
+            spellCooldowns.lightning = 0;
+            spellCooldowns.vortex = 0;
+            spellCooldowns.meteor = 0;
+            spellCooldowns.death = 0;
+            
+            projectiles = [];
+            enemies = [];
+            particles = [];
+            xpOrbs = [];
+            vortexes = [];
+            damageNumbers = [];
+            meteors = [];
+            deathWaves = [];
+            
+            kills = 0;
+            score = 0;
+            combo = 0;
+            wave = 1;
+            enemiesThisWave = 0;
+            enemiesToSpawn = 10;
+            spawnTimer = 0;
+            gameTime = 0;
+            
+            updateUI();
+        }
+        
+        // Spawn enemy
+        function spawnEnemy() {
+            let type;
+            const rand = Math.random();
+            
+            if (wave >= 10 && rand < 0.05) type = 'boss';
+            else if (wave >= 7 && rand < 0.15) type = 'demon';
+            else if (wave >= 5 && rand < 0.25) type = 'ghost';
+            else if (wave >= 3 && rand < 0.35) type = 'skeleton';
+            else if (wave >= 2 && rand < 0.45) type = 'bat';
+            else type = 'slime';
+            
+            const side = Math.floor(Math.random() * 4);
+            let x, y;
+            
+            switch(side) {
+                case 0: x = Math.random() * canvas.width; y = -30; break;
+                case 1: x = canvas.width + 30; y = Math.random() * canvas.height; break;
+                case 2: x = Math.random() * canvas.width; y = canvas.height + 30; break;
+                case 3: x = -30; y = Math.random() * canvas.height; break;
+            }
+            
+            const template = enemyTypes[type];
+            enemies.push({
+                x, y,
+                type,
+                sprite: template.sprite,
+                health: template.health * (1 + wave * 0.12),
+                maxHealth: template.health * (1 + wave * 0.12),
+                speed: template.speed * (1 + wave * 0.03),
+                damage: template.damage * (1 + wave * 0.08),
+                xp: template.xp,
+                score: template.score,
+                size: template.sprite[0].length * 3,
+                slowed: 0,
+                frame: 0,
+                animTimer: 0,
+                hit: 0
+            });
+        }
+        
+        // Cast spell based on current combo
+        function castSpell() {
+            const spell = spellTypes[currentSpell];
+            
+            // Check cooldown
+            if (spellCooldowns[currentSpell] > 0) {
+                // Show "on cooldown" feedback
+                showCooldownFeedback(currentSpell);
+                return;
+            }
+            
+            const angle = Math.atan2(mouseY - player.y, mouseX - player.x);
+            
+            // Set cooldown
+            spellCooldowns[currentSpell] = spell.cooldown;
+            
+            switch(currentSpell) {
+                case 'fireball':
+                    shootFireball(angle, spell);
+                    break;
+                case 'ice':
+                    shootIceStorm(angle, spell);
+                    break;
+                case 'lightning':
+                    shootLightning(angle, spell);
+                    break;
+                case 'vortex':
+                    createVortex(spell);
+                    break;
+                case 'meteor':
+                    createMeteorRain(spell);
+                    break;
+                case 'death':
+                    createDeathWave(spell);
+                    break;
+            }
+            
+            // Casting particles
+            for (let i = 0; i < 15; i++) {
+                particles.push({
+                    x: player.x,
+                    y: player.y,
+                    vx: (Math.random() - 0.5) * 8,
+                    vy: (Math.random() - 0.5) * 8,
+                    life: 20,
+                    color: spell.color,
+                    size: 4
+                });
+            }
+        }
+        
+        // Show cooldown feedback
+        function showCooldownFeedback(spellName) {
+            const remaining = (spellCooldowns[spellName] / 1000).toFixed(1);
+            damageNumbers.push({
+                x: player.x,
+                y: player.y - 40,
+                value: `⏳ ${remaining}s`,
+                life: 30,
+                crit: false,
+                isText: true
+            });
+        }
+        
+        function shootFireball(angle, spell) {
+            projectiles.push({
+                x: player.x,
+                y: player.y,
+                vx: Math.cos(angle) * spell.speed,
+                vy: Math.sin(angle) * spell.speed,
+                damage: spell.damage * (1 + player.damage / 50),
+                size: spell.size,
+                color: spell.color,
+                pierce: spell.pierce,
+                type: 'fireball',
+                hitEnemies: []
+            });
+        }
+        
+        function shootIceStorm(angle, spell) {
+            for (let i = 0; i < spell.count; i++) {
+                const spread = (i - (spell.count - 1) / 2) * 0.15;
+                const a = angle + spread;
+                projectiles.push({
+                    x: player.x,
+                    y: player.y,
+                    vx: Math.cos(a) * spell.speed,
+                    vy: Math.sin(a) * spell.speed,
+                    damage: spell.damage * (1 + player.damage / 50),
+                    size: spell.size,
+                    color: spell.color,
+                    pierce: spell.pierce,
+                    slow: true,
+                    type: 'ice',
+                    hitEnemies: []
+                });
+            }
+        }
+        
+        function shootLightning(angle, spell) {
+            projectiles.push({
+                x: player.x,
+                y: player.y,
+                vx: Math.cos(angle) * spell.speed,
+                vy: Math.sin(angle) * spell.speed,
+                damage: spell.damage * (1 + player.damage / 50),
+                size: spell.size,
+                color: spell.color,
+                pierce: 1,
+                chain: spell.chain,
+                type: 'lightning',
+                hitEnemies: []
+            });
+        }
+        
+        function createVortex(spell) {
+            vortexes.push({
+                x: mouseX,
+                y: mouseY,
+                size: spell.size,
+                duration: spell.duration,
+                damage: spell.damage * (1 + player.damage / 50),
+                color: spell.color,
+                timer: 0,
+                rotation: 0
+            });
+            
+            for (let i = 0; i < 30; i++) {
+                const a = (i / 30) * Math.PI * 2;
+                particles.push({
+                    x: mouseX + Math.cos(a) * 50,
+                    y: mouseY + Math.sin(a) * 50,
+                    vx: -Math.cos(a) * 5,
+                    vy: -Math.sin(a) * 5,
+                    life: 40,
+                    color: spell.color,
+                    size: 6
+                });
+            }
+        }
+        
+        function createMeteorRain(spell) {
+            for (let i = 0; i < spell.count; i++) {
+                setTimeout(() => {
+                    const targetX = mouseX + (Math.random() - 0.5) * 200;
+                    const targetY = mouseY + (Math.random() - 0.5) * 200;
+                    meteors.push({
+                        x: targetX - 100,
+                        y: -50,
+                        targetX,
+                        targetY,
+                        size: spell.size,
+                        damage: spell.damage * (1 + player.damage / 50),
+                        color: spell.color,
+                        speed: 15
+                    });
+                }, i * 100);
+            }
+        }
+        
+        function createDeathWave(spell) {
+            deathWaves.push({
+                x: player.x,
+                y: player.y,
+                size: 0,
+                maxSize: spell.size,
+                damage: spell.damage * (1 + player.damage / 50),
+                color: spell.color,
+                hitEnemies: []
+            });
+            
+            // Massive particle explosion
+            for (let i = 0; i < 50; i++) {
+                const a = (i / 50) * Math.PI * 2;
+                particles.push({
+                    x: player.x,
+                    y: player.y,
+                    vx: Math.cos(a) * 10,
+                    vy: Math.sin(a) * 10,
+                    life: 40,
+                    color: spell.color,
+                    size: 8
+                });
+            }
+        }
+        
+        // Chain lightning
+        function chainLightning(fromX, fromY, damage, chainsLeft, hitList) {
+            if (chainsLeft <= 0) return;
+            
+            let closest = null;
+            let closestDist = 250;
+            
+            for (const enemy of enemies) {
+                if (hitList.includes(enemy)) continue;
+                const dist = Math.hypot(enemy.x - fromX, enemy.y - fromY);
+                if (dist < closestDist) {
+                    closest = enemy;
+                    closestDist = dist;
+                }
+            }
+            
+            if (closest) {
+                hitList.push(closest);
+                
+                // Draw lightning segments
+                const segments = 8;
+                for (let i = 0; i < segments; i++) {
+                    const t = i / segments;
+                    const nextT = (i + 1) / segments;
+                    particles.push({
+                        x: fromX + (closest.x - fromX) * t + (Math.random() - 0.5) * 20,
+                        y: fromY + (closest.y - fromY) * t + (Math.random() - 0.5) * 20,
+                        vx: 0,
+                        vy: 0,
+                        life: 15,
+                        color: '#ffff44',
+                        size: 8
+                    });
+                }
+                
+                damageEnemy(closest, damage * 0.8);
+                chainLightning(closest.x, closest.y, damage * 0.8, chainsLeft - 1, hitList);
+            }
+        }
+        
+        // Damage enemy
+        function damageEnemy(enemy, damage) {
+            const critChance = player.critChance || 0.15;
+            const crit = Math.random() < critChance;
+            const finalDamage = crit ? damage * (player.critBonus || 1.5) : damage;
+            
+            enemy.health -= finalDamage;
+            enemy.hit = 12;
+            
+            damageNumbers.push({
+                x: enemy.x + (Math.random() - 0.5) * 30,
+                y: enemy.y - 20,
+                value: Math.floor(finalDamage),
+                life: 50,
+                crit
+            });
+            
+            if (enemy.health <= 0) {
+                killEnemy(enemy);
+            }
+        }
+        
+        // Kill enemy
+        function killEnemy(enemy) {
+            const orbCount = Math.ceil(enemy.xp / 10);
+            for (let i = 0; i < orbCount; i++) {
+                xpOrbs.push({
+                    x: enemy.x + (Math.random() - 0.5) * 40,
+                    y: enemy.y + (Math.random() - 0.5) * 40,
+                    value: enemy.xp / orbCount,
+                    size: 6,
+                    magnet: false,
+                    pulse: Math.random() * Math.PI * 2
+                });
+            }
+            
+            // Death explosion
+            for (let i = 0; i < 20; i++) {
+                particles.push({
+                    x: enemy.x,
+                    y: enemy.y,
+                    vx: (Math.random() - 0.5) * 10,
+                    vy: (Math.random() - 0.5) * 10,
+                    life: 35,
+                    color: enemy.type === 'slime' ? '#44bb44' : 
+                           enemy.type === 'bat' ? '#663366' :
+                           enemy.type === 'skeleton' ? '#cccccc' : 
+                           enemy.type === 'ghost' ? '#aaccff' : '#ff4444',
+                    size: 5
+                });
+            }
+            
+            kills++;
+            score += enemy.score * (1 + combo * 0.15);
+            combo++;
+            comboTimer = 150;
+            
+            enemies.splice(enemies.indexOf(enemy), 1);
+        }
+        
+        // Level up
+        function levelUp() {
+            player.level++;
+            player.xp -= player.xpToLevel;
+            player.xpToLevel = Math.floor(player.xpToLevel * 1.4);
+            player.health = player.maxHealth;
+            
+            gamePaused = true;
+            showUpgrades();
+        }
+        
+        // Show upgrades
+        function showUpgrades() {
+            const modal = document.getElementById('upgradeModal');
+            const options = document.getElementById('upgradeOptions');
+            options.innerHTML = '';
+            
+            const available = [...upgradePool].sort(() => Math.random() - 0.5).slice(0, 3);
+            
+            available.forEach((upgrade) => {
+                const btn = document.createElement('button');
+                btn.className = 'upgradeBtn';
+                btn.textContent = upgrade.name;
+                btn.onclick = () => {
+                    upgrade.apply();
+                    modal.style.display = 'none';
+                    gamePaused = false;
+                };
+                options.appendChild(btn);
+            });
+            
+            modal.style.display = 'block';
+        }
+        
+        // Update UI
+        function updateUI() {
+            document.getElementById('healthBar').style.width = (player.health / player.maxHealth * 100) + '%';
+            document.getElementById('xpBar').style.width = (player.xp / player.xpToLevel * 100) + '%';
+            document.getElementById('level').textContent = player.level;
+            document.getElementById('wave').textContent = wave;
+            document.getElementById('kills').textContent = kills;
+            document.getElementById('score').textContent = Math.floor(score);
+            
+            const mins = Math.floor(gameTime / 60);
+            const secs = Math.floor(gameTime % 60);
+            document.getElementById('time').textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+            
+            // Combo display
+            const comboEl = document.getElementById('comboDisplay');
+            if (combo > 1) {
+                comboEl.style.opacity = 1;
+                comboEl.textContent = `x${combo}`;
+                comboEl.style.fontSize = Math.min(32 + combo * 2, 72) + 'px';
+            } else {
+                comboEl.style.opacity = 0;
+            }
+        }
+        
+        // Announce wave
+        function announceWave() {
+            const el = document.getElementById('waveAnnounce');
+            el.textContent = `🌊 WAVE ${wave}`;
+            el.style.opacity = 1;
+            setTimeout(() => { el.style.opacity = 0; }, 2000);
+        }
+        
+        // Game loop
+        function gameLoop(timestamp) {
+            if (!gameRunning) return;
+            
+            const dt = timestamp - lastTime;
+            lastTime = timestamp;
+            
+            if (!gamePaused) {
+                gameTime += dt / 1000;
+                update(dt);
+            }
+            
+            render();
+            updateUI();
+            updateKeyIndicators();
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // Update
+        function update(dt) {
+            // Player movement with WASD
+            let dx = 0, dy = 0;
+            if (keys['KeyW'] || keys['ArrowUp']) dy -= 1;
+            if (keys['KeyS'] || keys['ArrowDown']) dy += 1;
+            if (keys['KeyA'] || keys['ArrowLeft']) { dx -= 1; player.facing = -1; }
+            if (keys['KeyD'] || keys['ArrowRight']) { dx += 1; player.facing = 1; }
+            
+            if (dx !== 0 || dy !== 0) {
+                const len = Math.hypot(dx, dy);
+                player.x += (dx / len) * player.speed;
+                player.y += (dy / len) * player.speed;
+                player.animTimer++;
+                if (player.animTimer > 8) {
+                    player.frame = 1 - player.frame;
+                    player.animTimer = 0;
+                }
+            }
+            
+            // Clamp player
+            player.x = Math.max(20, Math.min(canvas.width - 20, player.x));
+            player.y = Math.max(20, Math.min(canvas.height - 20, player.y));
+            
+            // Face mouse
+            if (mouseX > player.x) player.facing = 1;
+            else player.facing = -1;
+            
+            // Invincibility
+            if (player.invincible > 0) player.invincible -= dt;
+            
+            // Combo timer
+            if (comboTimer > 0) {
+                comboTimer--;
+                if (comboTimer <= 0) combo = 0;
+            }
+            
+            // Update spell cooldowns
+            for (const spellName in spellCooldowns) {
+                if (spellCooldowns[spellName] > 0) {
+                    spellCooldowns[spellName] -= dt;
+                    if (spellCooldowns[spellName] < 0) spellCooldowns[spellName] = 0;
+                }
+            }
+            updateCooldownUI();
+            
+            // Spawn enemies
+            spawnTimer -= dt;
+            if (spawnTimer <= 0 && enemiesThisWave < enemiesToSpawn) {
+                spawnEnemy();
+                enemiesThisWave++;
+                spawnTimer = Math.max(150, 1800 - wave * 80);
+            }
+            
+            // Check wave complete
+            if (enemiesThisWave >= enemiesToSpawn && enemies.length === 0) {
+                wave++;
+                enemiesThisWave = 0;
+                enemiesToSpawn = 10 + wave * 6;
+                announceWave();
+            }
+            
+            // Update projectiles
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                const p = projectiles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                
+                // Trail particles
+                if (Math.random() < 0.5) {
+                    particles.push({
+                        x: p.x,
+                        y: p.y,
+                        vx: (Math.random() - 0.5) * 2,
+                        vy: (Math.random() - 0.5) * 2,
+                        life: 15,
+                        color: p.color,
+                        size: p.size * 0.4
+                    });
+                }
+                
+                // Check bounds
+                if (p.x < -50 || p.x > canvas.width + 50 || p.y < -50 || p.y > canvas.height + 50) {
+                    projectiles.splice(i, 1);
+                    continue;
+                }
+                
+                // Check enemy collision
+                for (const enemy of enemies) {
+                    if (p.hitEnemies.includes(enemy)) continue;
+                    
+                    const dist = Math.hypot(p.x - enemy.x, p.y - enemy.y);
+                    if (dist < p.size + enemy.size / 2) {
+                        p.hitEnemies.push(enemy);
+                        
+                        if (p.slow) enemy.slowed = 2500;
+                        
+                        damageEnemy(enemy, p.damage);
+                        
+                        if (p.chain > 0) {
+                            chainLightning(enemy.x, enemy.y, p.damage, p.chain, [enemy]);
+                        }
+                        
+                        // Impact particles
+                        for (let j = 0; j < 8; j++) {
+                            particles.push({
+                                x: p.x,
+                                y: p.y,
+                                vx: (Math.random() - 0.5) * 8,
+                                vy: (Math.random() - 0.5) * 8,
+                                life: 20,
+                                color: p.color,
+                                size: 4
+                            });
+                        }
+                        
+                        p.pierce--;
+                        if (p.pierce <= 0) {
+                            projectiles.splice(i, 1);
+                            break;
+                        }
+                    }
+                }
+            }
+            
+            // Update vortexes
+            for (let i = vortexes.length - 1; i >= 0; i--) {
+                const v = vortexes[i];
+                v.timer += dt;
+                v.rotation += dt * 0.01;
+                
+                for (const enemy of enemies) {
+                    const dist = Math.hypot(v.x - enemy.x, v.y - enemy.y);
+                    if (dist < v.size * 2.5) {
+                        const angle = Math.atan2(v.y - enemy.y, v.x - enemy.x);
+                        const pullStrength = Math.min(5, (v.size * 2) / dist);
+                        enemy.x += Math.cos(angle) * pullStrength;
+                        enemy.y += Math.sin(angle) * pullStrength;
+                        
+                        if (dist < v.size && Math.random() < 0.15) {
+                            damageEnemy(enemy, v.damage);
+                        }
+                    }
+                }
+                
+                // Swirl particles
+                if (Math.random() < 0.4) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const dist = v.size * (0.5 + Math.random() * 0.5);
+                    particles.push({
+                        x: v.x + Math.cos(angle) * dist,
+                        y: v.y + Math.sin(angle) * dist,
+                        vx: -Math.cos(angle + 1) * 4,
+                        vy: -Math.sin(angle + 1) * 4,
+                        life: 25,
+                        color: v.color,
+                        size: 5
+                    });
+                }
+                
+                if (v.timer >= v.duration) {
+                    vortexes.splice(i, 1);
+                }
+            }
+            
+            // Update meteors
+            for (let i = meteors.length - 1; i >= 0; i--) {
+                const m = meteors[i];
+                const angle = Math.atan2(m.targetY - m.y, m.targetX - m.x);
+                m.x += Math.cos(angle) * m.speed;
+                m.y += Math.sin(angle) * m.speed;
+                
+                // Trail
+                particles.push({
+                    x: m.x,
+                    y: m.y,
+                    vx: (Math.random() - 0.5) * 3,
+                    vy: -Math.random() * 3,
+                    life: 20,
+                    color: m.color,
+                    size: 8
+                });
+                
+                // Check if reached target
+                if (Math.hypot(m.x - m.targetX, m.y - m.targetY) < 20) {
+                    // Explosion!
+                    for (let j = 0; j < 25; j++) {
+                        particles.push({
+                            x: m.targetX,
+                            y: m.targetY,
+                            vx: (Math.random() - 0.5) * 15,
+                            vy: (Math.random() - 0.5) * 15,
+                            life: 35,
+                            color: ['#ff6600', '#ff9900', '#ffcc00'][Math.floor(Math.random() * 3)],
+                            size: 7
+                        });
+                    }
+                    
+                    // Damage enemies in radius
+                    for (const enemy of enemies) {
+                        const dist = Math.hypot(enemy.x - m.targetX, enemy.y - m.targetY);
+                        if (dist < m.size) {
+                            damageEnemy(enemy, m.damage * (1 - dist / m.size * 0.5));
+                        }
+                    }
+                    
+                    meteors.splice(i, 1);
+                }
+            }
+            
+            // Update death waves
+            for (let i = deathWaves.length - 1; i >= 0; i--) {
+                const w = deathWaves[i];
+                w.size += 12;
+                
+                // Ring particles
+                for (let j = 0; j < 8; j++) {
+                    const angle = (j / 8) * Math.PI * 2 + w.size * 0.02;
+                    particles.push({
+                        x: w.x + Math.cos(angle) * w.size,
+                        y: w.y + Math.sin(angle) * w.size,
+                        vx: Math.cos(angle) * 2,
+                        vy: Math.sin(angle) * 2,
+                        life: 15,
+                        color: w.color,
+                        size: 6
+                    });
+                }
+                
+                // Damage enemies
+                for (const enemy of enemies) {
+                    if (w.hitEnemies.includes(enemy)) continue;
+                    const dist = Math.hypot(enemy.x - w.x, enemy.y - w.y);
+                    if (dist < w.size && dist > w.size - 30) {
+                        w.hitEnemies.push(enemy);
+                        damageEnemy(enemy, w.damage);
+                    }
+                }
+                
+                if (w.size >= w.maxSize) {
+                    deathWaves.splice(i, 1);
+                }
+            }
+            
+            // Update enemies
+            for (const enemy of enemies) {
+                const angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+                const speed = enemy.slowed > 0 ? enemy.speed * 0.25 : enemy.speed;
+                enemy.x += Math.cos(angle) * speed;
+                enemy.y += Math.sin(angle) * speed;
+                
+                if (enemy.slowed > 0) enemy.slowed -= dt;
+                if (enemy.hit > 0) enemy.hit--;
+                
+                enemy.animTimer++;
+                
+                // Damage player
+                const dist = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+                if (dist < 28 && player.invincible <= 0) {
+                    player.health -= enemy.damage;
+                    player.invincible = 1200 + (player.invincibleBonus || 0);
+                    
+                    const kb = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+                    player.x += Math.cos(kb) * 40;
+                    player.y += Math.sin(kb) * 40;
+                    
+                    for (let i = 0; i < 15; i++) {
+                        particles.push({
+                            x: player.x,
+                            y: player.y,
+                            vx: (Math.random() - 0.5) * 10,
+                            vy: (Math.random() - 0.5) * 10,
+                            life: 25,
+                            color: '#ff3366',
+                            size: 6
+                        });
+                    }
+                    
+                    if (player.health <= 0) {
+                        gameOver();
+                    }
+                }
+            }
+            
+            // Update XP orbs
+            for (let i = xpOrbs.length - 1; i >= 0; i--) {
+                const orb = xpOrbs[i];
+                orb.pulse += 0.1;
+                const dist = Math.hypot(player.x - orb.x, player.y - orb.y);
+                
+                if (dist < 120) orb.magnet = true;
+                
+                if (orb.magnet) {
+                    const angle = Math.atan2(player.y - orb.y, player.x - orb.x);
+                    orb.x += Math.cos(angle) * 10;
+                    orb.y += Math.sin(angle) * 10;
+                }
+                
+                if (dist < 25) {
+                    player.xp += orb.value;
+                    xpOrbs.splice(i, 1);
+                    
+                    if (player.xp >= player.xpToLevel) {
+                        levelUp();
+                    }
+                }
+            }
+            
+            // Update particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vx *= 0.94;
+                p.vy *= 0.94;
+                p.life--;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+            
+            // Update damage numbers
+            for (let i = damageNumbers.length - 1; i >= 0; i--) {
+                const d = damageNumbers[i];
+                d.y -= 1.8;
+                d.life--;
+                if (d.life <= 0) damageNumbers.splice(i, 1);
+            }
+        }
+        
+        // Render
+        function render() {
+            // Background
+            ctx.fillStyle = '#12121f';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Animated grid
+            ctx.strokeStyle = '#1e1e3a';
+            ctx.lineWidth = 1;
+            const gridOffset = (gameTime * 20) % 40;
+            for (let x = -40 + gridOffset; x < canvas.width + 40; x += 40) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, canvas.height);
+                ctx.stroke();
+            }
+            for (let y = -40 + gridOffset; y < canvas.height + 40; y += 40) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+            }
+            
+            // Death waves
+            for (const w of deathWaves) {
+                ctx.strokeStyle = w.color;
+                ctx.lineWidth = 25;
+                ctx.globalAlpha = 1 - w.size / w.maxSize;
+                ctx.beginPath();
+                ctx.arc(w.x, w.y, w.size, 0, Math.PI * 2);
+                ctx.stroke();
+                
+                ctx.lineWidth = 10;
+                ctx.globalAlpha = (1 - w.size / w.maxSize) * 0.5;
+                ctx.beginPath();
+                ctx.arc(w.x, w.y, w.size * 0.9, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+            
+            // Vortexes
+            for (const v of vortexes) {
+                const progress = v.timer / v.duration;
+                const alpha = 1 - progress * 0.5;
+                
+                ctx.save();
+                ctx.translate(v.x, v.y);
+                ctx.rotate(v.rotation);
+                
+                // Multiple layers
+                for (let layer = 0; layer < 4; layer++) {
+                    const layerSize = v.size * (0.3 + layer * 0.25);
+                    const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, layerSize);
+                    gradient.addColorStop(0, `rgba(170, 68, 255, ${alpha * 0.8})`);
+                    gradient.addColorStop(0.5, `rgba(138, 43, 226, ${alpha * 0.4})`);
+                    gradient.addColorStop(1, 'transparent');
+                    
+                    ctx.fillStyle = gradient;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, layerSize, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                
+                // Spiral arms
+                ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.3})`;
+                ctx.lineWidth = 3;
+                for (let arm = 0; arm < 4; arm++) {
+                    ctx.beginPath();
+                    for (let t = 0; t < 1; t += 0.05) {
+                        const angle = arm * Math.PI / 2 + t * Math.PI * 2;
+                        const r = t * v.size;
+                        const x = Math.cos(angle) * r;
+                        const y = Math.sin(angle) * r;
+                        if (t === 0) ctx.moveTo(x, y);
+                        else ctx.lineTo(x, y);
+                    }
+                    ctx.stroke();
+                }
+                
+                ctx.restore();
+            }
+            
+            // XP orbs
+            for (const orb of xpOrbs) {
+                const pulse = Math.sin(orb.pulse) * 2;
+                ctx.fillStyle = '#00ffaa';
+                ctx.shadowColor = '#00ffaa';
+                ctx.shadowBlur = 15 + pulse;
+                ctx.beginPath();
+                ctx.arc(orb.x, orb.y, orb.size + pulse, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.shadowBlur = 0;
+            
+            // Meteors
+            for (const m of meteors) {
+                ctx.fillStyle = m.color;
+                ctx.shadowColor = m.color;
+                ctx.shadowBlur = 25;
+                ctx.beginPath();
+                ctx.arc(m.x, m.y, 20, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Glow
+                const gradient = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, 40);
+                gradient.addColorStop(0, 'rgba(255, 200, 100, 0.5)');
+                gradient.addColorStop(1, 'transparent');
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(m.x, m.y, 40, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.shadowBlur = 0;
+            
+            // Projectiles
+            for (const p of projectiles) {
+                ctx.fillStyle = p.color;
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = 20;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Inner glow
+                ctx.fillStyle = '#fff';
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size * 0.4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.shadowBlur = 0;
+            
+            // Enemies
+            for (const enemy of enemies) {
+                ctx.save();
+                ctx.translate(enemy.x - enemy.size / 2, enemy.y - enemy.size / 2);
+                
+                if (enemy.hit > 0) {
+                    ctx.shadowColor = '#fff';
+                    ctx.shadowBlur = 25;
+                }
+                
+                if (enemy.slowed > 0) {
+                    ctx.globalAlpha = 0.8;
+                    ctx.fillStyle = '#44ddff33';
+                    ctx.fillRect(-8, -8, enemy.size + 16, enemy.size + 16);
+                    ctx.globalAlpha = 1;
+                }
+                
+                // Bounce/hover animation
+                const bounce = Math.sin(enemy.animTimer * 0.15) * 3;
+                ctx.translate(0, bounce);
+                
+                drawPixelSprite(0, 0, enemy.sprite, 3);
+                
+                // Health bar
+                ctx.fillStyle = '#222';
+                ctx.fillRect(0, -10, enemy.size, 5);
+                ctx.fillStyle = enemy.health > enemy.maxHealth * 0.3 ? '#44ff44' : '#ff4444';
+                ctx.fillRect(0, -10, enemy.size * (enemy.health / enemy.maxHealth), 5);
+                
+                ctx.restore();
+            }
+            
+            // Player
+            ctx.save();
+            ctx.translate(player.x - 16, player.y - 16);
+            
+            if (player.invincible > 0 && Math.floor(player.invincible / 80) % 2) {
+                ctx.globalAlpha = 0.4;
+            }
+            
+            // Aura based on current spell
+            const spell = spellTypes[currentSpell];
+            ctx.shadowColor = spell.color;
+            ctx.shadowBlur = 30;
+            
+            const sprite = player.frame === 0 ? playerSprites.idle : playerSprites.walk1;
+            drawPixelSprite(0, 0, sprite, 4, player.facing < 0);
+            
+            ctx.restore();
+            ctx.shadowBlur = 0;
+            ctx.globalAlpha = 1;
+            
+            // Particles
+            for (const p of particles) {
+                ctx.globalAlpha = p.life / 35;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            
+            // Damage numbers
+            ctx.font = 'bold 18px Courier New';
+            ctx.textAlign = 'center';
+            for (const d of damageNumbers) {
+                ctx.globalAlpha = d.life / 50;
+                ctx.fillStyle = d.crit ? '#ffd700' : '#fff';
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 4;
+                const text = d.crit ? `💥${d.value}` : d.value.toString();
+                const scale = d.crit ? 1.3 : 1;
+                ctx.save();
+                ctx.translate(d.x, d.y);
+                ctx.scale(scale, scale);
+                ctx.strokeText(text, 0, 0);
+                ctx.fillText(text, 0, 0);
+                ctx.restore();
+            }
+            ctx.globalAlpha = 1;
+            
+            // Aiming line
+            ctx.strokeStyle = `${spell.color}44`;
+            ctx.lineWidth = 2;
+            ctx.setLineDash([8, 8]);
+            ctx.beginPath();
+            ctx.moveTo(player.x, player.y);
+            ctx.lineTo(mouseX, mouseY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            
+            // Cursor
+            ctx.strokeStyle = spell.color;
+            ctx.lineWidth = 3;
+            ctx.shadowColor = spell.color;
+            ctx.shadowBlur = 15;
+            ctx.beginPath();
+            ctx.arc(mouseX, mouseY, 18, 0, Math.PI * 2);
+            ctx.stroke();
+            
+            // Crosshair
+            ctx.beginPath();
+            ctx.moveTo(mouseX - 25, mouseY);
+            ctx.lineTo(mouseX - 12, mouseY);
+            ctx.moveTo(mouseX + 12, mouseY);
+            ctx.lineTo(mouseX + 25, mouseY);
+            ctx.moveTo(mouseX, mouseY - 25);
+            ctx.lineTo(mouseX, mouseY - 12);
+            ctx.moveTo(mouseX, mouseY + 12);
+            ctx.lineTo(mouseX, mouseY + 25);
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+            
+            // Spell indicator at cursor
+            ctx.font = '16px sans-serif';
+            ctx.fillText(spell.emoji, mouseX, mouseY - 35);
+        }
+        
+        // Game over
+        function gameOver() {
+            gameRunning = false;
+            document.getElementById('gameOverScreen').style.display = 'flex';
+            document.getElementById('finalTime').textContent = document.getElementById('time').textContent;
+            document.getElementById('finalScore').textContent = Math.floor(score);
+        }
+        
+        // Event listeners
+        document.addEventListener('keydown', (e) => {
+            keys[e.code] = true;
+            updateKeyIndicators();
+            e.preventDefault();
+        });
+        
+        document.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+            updateKeyIndicators();
+        });
+        
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            mouseX = e.clientX - rect.left;
+            mouseY = e.clientY - rect.top;
+        });
+        
+        canvas.addEventListener('mousedown', (e) => {
+            if (gameRunning && !gamePaused) {
+                castSpell();
+            }
+        });
+        
+        document.getElementById('startBtn').addEventListener('click', () => {
+            document.getElementById('startScreen').style.display = 'none';
+            init();
+            gameRunning = true;
+            lastTime = performance.now();
+            announceWave();
+            requestAnimationFrame(gameLoop);
+        });
+        
+        document.getElementById('restartBtn').addEventListener('click', () => {
+            document.getElementById('gameOverScreen').style.display = 'none';
+            init();
+            gameRunning = true;
+            lastTime = performance.now();
+            announceWave();
+            requestAnimationFrame(gameLoop);
+        });
+        
+        canvas.style.cursor = 'none';
+    </script>
+</body>
+</html>
